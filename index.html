@@ -293,6 +293,34 @@ window.myoMetaEvent('ViewContent', {
     const vslOfferOverlay = document.getElementById('vslOfferOverlay');
     const vslFrame = document.getElementById('myoVslFrame');
     let vslOfferTimer = null;
+    // A pré-visualização é capturada de um frame real do primeiro vídeo dentro do iframe.
+    vslFrame.addEventListener('load', () => {
+      try {
+        const previewVideo = vslFrame.contentDocument && vslFrame.contentDocument.getElementById('story');
+        if (!previewVideo || previewVideo.dataset.parentPreviewBound === '1') return;
+        previewVideo.dataset.parentPreviewBound = '1';
+        previewVideo.addEventListener('loadedmetadata', () => {
+          if (previewVideo.dataset.parentPreviewRequested === '1') return;
+          previewVideo.dataset.parentPreviewRequested = '1';
+          try { previewVideo.currentTime = Math.min(1.2, Math.max(0.15, (previewVideo.duration || 2) * 0.08)); } catch (_) {}
+        }, { once: true });
+        previewVideo.addEventListener('seeked', () => {
+          try {
+            const canvas = vslFrame.contentDocument.createElement('canvas');
+            canvas.width = previewVideo.videoWidth || 720;
+            canvas.height = previewVideo.videoHeight || 1280;
+            canvas.getContext('2d').drawImage(previewVideo, 0, 0, canvas.width, canvas.height);
+            previewVideo.poster = canvas.toDataURL('image/jpeg', 0.84);
+            previewVideo.dataset.parentPreviewReady = '1';
+            previewVideo.currentTime = 0;
+          } catch (error) {
+            console.warn('Não foi possível gerar a pré-visualização do vídeo.', error);
+          }
+        }, { once: true });
+      } catch (error) {
+        console.warn('A pré-visualização automática requer que a VSL e a página estejam no mesmo domínio.', error);
+      }
+    });
     window.addEventListener('message', event => {
       if (event.source !== vslFrame.contentWindow) return;
       // A VSL envia este aviso nos últimos segundos; só então revelamos o CTA.
